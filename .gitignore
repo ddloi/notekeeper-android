@@ -59,6 +59,12 @@ captures/
 
 # Google Services (Firebase) - contains sensitive API keys
 google-services.json
+web/firebase-config.local.js
+
+# Python caches
+__pycache__/
+.pytest_cache/
+*.py[cod]
 
 # macOS
 .DS_Store
