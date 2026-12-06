@@ -1,0 +1,89 @@
+rules_version = '2';
+
+// =============================================================================
+// SAMPLE FIRESTORE SECURITY RULES — CHƯA DEPLOY / CHƯA KIỂM THỬ TRÊN EMULATOR
+// =============================================================================
+// Lưu ý quan trọng:
+// - File này là bản mẫu (owner-only) được bổ sung dựa trên các đường dẫn
+//   collection/document mà mã nguồn Kotlin hiện tại đang đọc/ghi:
+//     1) /notes/{userId}/mynotes/{noteId}
+//        - Đọc / query: noteActivity.kt (orderBy priority DESC, title ASC)
+//        - Tạo:         createnote.kt
+//        - Cập nhật:    editnote.kt
+//        - Xóa:         noteActivity.kt (khi chuyển vào thùng rác)
+//        - Khôi phục:   TrashActivity.kt
+//     2) /notes/{userId}/trash/{noteId}
+//        - Đọc / query: TrashActivity.kt (orderBy deletedDate DESC)
+//        - Tạo:         noteActivity.kt (moveToTrash)
+//        - Xóa:         TrashActivity.kt (restoreNote, confirmPermanentDelete)
+// - TRẠNG THÁI: CHƯA DEPLOY lên Firebase Console và CHƯA KIỂM THỬ trên
+//   Firebase Local Emulator Suite (máy audit không có Firebase CLI / JDK).
+// - Trước khi dùng production, cần kiểm thử với Firebase Emulator Suite và
+//   deploy qua `firebase deploy --only firestore:rules` hoặc Firebase Console.
+// - Tùy chọn siết thêm: nếu muốn ép buộc tài khoản phải xác minh email ở
+//   phía server (khớp với kiểm tra `isEmailVerified` ở client trong
+//   MainActivity.kt), thêm `&& request.auth.token.email_verified == true`
+//   vào hàm `isOwner(userId)` bên dưới.
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+      // Siết chặt xác minh email phía server (tùy chọn):
+      // return isSignedIn()
+      //   && request.auth.uid == userId
+      //   && request.auth.token.email_verified == true;
+    }
+
+    function isValidBaseNoteFields(data) {
+      return data.title is string
+        && data.title.size() <= 500
+        && data.content is string
+        && data.content.size() <= 50000
+        && data.date is string
+        && data.date.size() <= 64
+        && data.color is string
+        && data.color.size() <= 16
+        && data.priority is int
+        && data.priority >= 0
+        && data.priority <= 2;
+    }
+
+    function isValidActiveNote(data) {
+      return data.keys().hasAll(['title', 'content', 'date', 'color', 'priority'])
+        && data.keys().hasOnly(['title', 'content', 'date', 'color', 'priority'])
+        && isValidBaseNoteFields(data);
+    }
+
+    function isValidTrashNote(data) {
+      return data.keys().hasAll(['title', 'content', 'date', 'color', 'priority', 'deletedDate'])
+        && data.keys().hasOnly(['title', 'content', 'date', 'color', 'priority', 'deletedDate'])
+        && isValidBaseNoteFields(data)
+        && data.deletedDate is string
+        && data.deletedDate.size() <= 64;
+    }
+
+    // Ghi chú đang hoạt động của từng user
+    match /notes/{userId}/mynotes/{noteId} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isValidActiveNote(request.resource.data);
+    }
+
+    // Ghi chú trong thùng rác của từng user
+    match /notes/{userId}/trash/{noteId} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isValidTrashNote(request.resource.data);
+    }
+
+    // Từ chối mặc định mọi collection/document khác
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
