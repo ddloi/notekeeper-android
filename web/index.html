@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NoteKeeper — Ứng dụng ghi chú đồng bộ Firebase</title>
+  <meta name="description" content="NoteKeeper Web Companion — Ứng dụng ghi chú hiện đại đồng bộ trực tiếp với Firebase Authentication và Cloud Firestore, tương thích 100% với NoteKeeper Android.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563EB'/%3E%3Cpath d='M9 9h14v3H9zm0 6h14v3H9zm0 6h9v3H9z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script src="firebase-config.local.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="8" y1="13" x2="16" y2="13"></line>
+              <line x1="8" y1="17" x2="13" y2="17"></line>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">NoteKeeper</span>
+            <span class="brand-sub">Web Companion</span>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <div id="connectionStatusPill" class="status-pill status-neutral" role="status" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="connectionStatusText">Đang khởi tạo...</span>
+          </div>
+
+          <button id="switchToFirebaseBtn" class="btn btn-secondary btn-sm hidden" type="button">
+            Kết nối Firebase
+          </button>
+
+          <button id="accountBtn" class="btn btn-secondary btn-sm hidden" type="button" title="Thông tin tài khoản">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span id="accountBtnLabel">Tài khoản</span>
+          </button>
+
+          <button id="logoutBtn" class="btn btn-ghost btn-sm hidden" type="button">
+            Đăng xuất
+          </button>
+
+          <button id="themeToggleBtn" class="btn-icon" type="button" aria-label="Chuyển giao diện Sáng / Tối" title="Chuyển giao diện Sáng / Tối">
+            <svg id="themeIconSun" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+            <svg id="themeIconMoon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Global Alert Banner (Firestore errors, rules reminders, config status) -->
+    <div id="globalAlertBanner" class="global-alert hidden" role="alert">
+      <div class="global-alert-inner">
+        <div class="global-alert-content">
+          <strong id="globalAlertTitle">Thông báo</strong>
+          <p id="globalAlertMessage"></p>
+          <a id="globalAlertLink" class="alert-link hidden" target="_blank" rel="noopener noreferrer">Mở Firebase Console</a>
+        </div>
+        <button id="globalAlertCloseBtn" class="btn-icon btn-icon-sm" type="button" aria-label="Đóng thông báo">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <main class="main-container">
+      <!-- Auth & Welcome Screen -->
+      <section id="authSection" class="auth-section">
+        <div class="auth-layout">
+          <div class="auth-intro">
+            <h1>Ghi chú đồng bộ thời gian thực giữa Web và Android.</h1>
+            <p class="auth-lead">
+              Đăng nhập bằng tài khoản NoteKeeper Firebase để quản lý ghi chú trực tiếp trên Cloud Firestore, hoặc mở ngay <strong>Demo Mode</strong> để trải nghiệm đầy đủ giao diện ngoại tuyến.
+            </p>
+            <ul class="feature-list">
+              <li>
+                <span class="feature-dot" aria-hidden="true"></span>
+                <span>Tương thích 100% cấu trúc <code>notes/{uid}/mynotes</code> &amp; <code>trash</code> của app Android</span>
+              </li>
+              <li>
+                <span class="feature-dot" aria-hidden="true"></span>
+                <span>Chuyển thùng rác và khôi phục nguyên tử bằng Firestore <code>writeBatch</code></span>
+              </li>
+              <li>
+                <span class="feature-dot" aria-hidden="true"></span>
+                <span>Bảng 6 màu thẻ pastel, 3 mức ưu tiên, tìm kiếm tức thì và chế độ Sáng / Tối</span>
+              </li>
+            </ul>
+            <div class="demo-entry-box">
+              <button id="enterDemoBtn" class="btn btn-demo btn-lg" type="button">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <span>Dùng thử Demo Mode (LocalStorage)</span>
+              </button>
+              <p class="helper-text">Không cần đăng nhập hay cấu hình Firebase để xem và thử mọi tính năng.</p>
+            </div>
+          </div>
+
+          <div class="auth-card">
+            <div id="configMissingNotice" class="inline-notice hidden">
+              <strong>Chưa có cấu hình Firebase local</strong>
+              <p>
+                Chưa tìm thấy <code>web/firebase-config.local.js</code> hợp lệ. Hãy chạy
+                <code>python scripts/sync_firebase_web_config.py</code> để đồng bộ từ <code>app/google-services.json</code>, hoặc bấm <strong>Dùng thử Demo Mode</strong> ở bên trái.
+              </p>
+            </div>
+
+            <div class="auth-tabs" role="tablist" aria-label="Chức năng tài khoản">
+              <button class="auth-tab is-active" type="button" role="tab" aria-selected="true" data-auth-mode="login">Đăng nhập</button>
+              <button class="auth-tab" type="button" role="tab" aria-selected="false" data-auth-mode="signup">Đăng ký</button>
+              <button class="auth-tab" type="button" role="tab" aria-selected="false" data-auth-mode="reset">Quên mật khẩu</button>
+            </div>
+
+            <form id="authForm" class="auth-form" novalidate>
+              <div class="field">
+                <label for="authEmail">Email</label>
+                <input id="authEmail" name="email" type="email" autocomplete="email" placeholder="ten@example.com" required>
+              </div>
+
+              <div id="authPasswordGroup" class="field">
+                <label for="authPassword">Mật khẩu</label>
+                <div class="password-wrap">
+                  <input id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required>
+                  <button id="togglePasswordBtn" class="password-toggle" type="button" aria-label="Hiện hoặc ẩn mật khẩu">Hiện</button>
+                </div>
+                <p id="passwordHint" class="field-hint hidden">Mật khẩu đăng ký cần tối thiểu 7 ký tự (khớp quy định app Android).</p>
+              </div>
+
+              <div id="authFeedback" class="form-feedback hidden" role="status" aria-live="polite"></div>
+
+              <button id="authSubmitBtn" class="btn btn-primary btn-block" type="submit">
+                Đăng nhập Firebase
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Email Verification Gate -->
+      <section id="verifySection" class="verify-section hidden">
+        <div class="verify-card">
+          <div class="verify-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+              <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+          </div>
+          <h2>Email chưa được xác minh</h2>
+          <p class="verify-desc">
+            Tài khoản <strong id="verifyUserEmail"></strong> chưa hoàn tất xác minh email. Vui lòng mở hộp thư (kiểm tra cả mục Spam) và nhấn vào liên kết xác minh để đồng bộ Cloud Firestore an toàn.
+          </p>
+          <div id="verifyFeedback" class="form-feedback hidden" role="status" aria-live="polite"></div>
+          <div class="verify-actions">
+            <button id="resendVerifyBtn" class="btn btn-primary" type="button">Gửi lại email xác minh</button>
+            <button id="recheckVerifyBtn" class="btn btn-secondary" type="button">Tôi đã xác minh — Kiểm tra lại</button>
+            <button id="verifyDemoBtn" class="btn btn-ghost" type="button">Dùng Demo Mode tạm thời</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Workspace (Notes & Trash) -->
+      <section id="workspaceSection" class="workspace-section hidden">
+        <div id="demoBanner" class="demo-banner hidden">
+          <div class="demo-banner-text">
+            <strong>Đang chạy Demo Mode (LocalStorage)</strong>
+            <span>Mọi thay đổi được lưu cục bộ trên trình duyệt này, chưa đồng bộ lên Firebase Cloud.</span>
+          </div>
+          <div class="demo-banner-actions">
+            <button id="resetDemoBtn" class="btn btn-ghost btn-sm" type="button">Khôi phục dữ liệu mẫu</button>
+            <button id="demoSetupGuideBtn" class="btn btn-secondary btn-sm" type="button">Hướng dẫn Firebase</button>
+          </div>
+        </div>
+
+        <div class="workspace-header">
+          <div class="nav-tabs" role="tablist" aria-label="Phân loại ghi chú">
+            <button id="tabActive" class="nav-tab is-active" type="button" role="tab" aria-selected="true" data-view="active">
+              <span>Ghi chú</span>
+              <span id="activeCount" class="count-pill">0</span>
+            </button>
+            <button id="tabTrash" class="nav-tab" type="button" role="tab" aria-selected="false" data-view="trash">
+              <span>Thùng rác</span>
+              <span id="trashCount" class="count-pill">0</span>
+            </button>
+          </div>
+
+          <button id="newNoteBtn" class="btn btn-primary" type="button">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Tạo ghi chú</span>
+          </button>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input id="searchInput" type="search" placeholder="Tìm kiếm theo tiêu đề hoặc nội dung..." aria-label="Tìm kiếm ghi chú">
+            <button id="clearSearchBtn" class="search-clear hidden" type="button" aria-label="Xóa từ khóa tìm kiếm">×</button>
+          </div>
+
+          <div class="toolbar-filters">
+            <label class="select-wrap">
+              <span class="sr-only">Lọc theo mức ưu tiên</span>
+              <select id="priorityFilter" aria-label="Lọc theo mức ưu tiên">
+                <option value="all">Mọi mức ưu tiên</option>
+                <option value="2">Ưu tiên: Cao</option>
+                <option value="1">Ưu tiên: Trung bình</option>
+                <option value="0">Ưu tiên: Thấp</option>
+              </select>
+            </label>
+
+            <label class="select-wrap" id="sortSelectWrap">
+              <span class="sr-only">Sắp xếp ghi chú</span>
+              <select id="sortSelect" aria-label="Sắp xếp ghi chú">
+                <option value="priority">Sắp xếp: Ưu tiên</option>
+                <option value="newest">Sắp xếp: Mới nhất</option>
+                <option value="title">Sắp xếp: Tiêu đề (A–Z)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div id="notesLoading" class="loading-bar hidden" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Đang đồng bộ dữ liệu từ Cloud Firestore...</span>
+        </div>
+
+        <div id="notesGrid" class="notes-grid" aria-live="polite"></div>
+
+        <div id="emptyState" class="empty-state hidden">
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+            </svg>
+          </div>
+          <h3 id="emptyTitle">Chưa có ghi chú nào</h3>
+          <p id="emptyDesc">Bấm nút "Tạo ghi chú" để bắt đầu lưu ý tưởng của bạn.</p>
+          <button id="emptyActionBtn" class="btn btn-primary" type="button">Tạo ghi chú đầu tiên</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Create / Edit Note Modal -->
+  <div id="noteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
+    <div id="noteModalCard" class="modal-card modal-editor" data-note-color="#FFFFFF">
+      <div class="modal-header">
+        <h2 id="noteModalTitle">Tạo ghi chú mới</h2>
+        <button id="closeNoteModalBtn" class="btn-icon btn-icon-sm" type="button" aria-label="Đóng hộp thoại">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="noteForm" class="note-form" novalidate>
+        <div class="field">
+          <div class="label-row">
+            <label for="noteTitleInput">Tiêu đề</label>
+            <span id="titleCharCount" class="char-counter">0/500</span>
+          </div>
+          <input id="noteTitleInput" type="text" maxlength="500" placeholder="Nhập tiêu đề ghi chú..." required>
+        </div>
+
+        <div class="editor-options">
+          <div class="option-group">
+            <span class="option-label">Màu nền:</span>
+            <div id="colorPicker" class="color-picker" role="radiogroup" aria-label="Chọn màu nền ghi chú">
+              <button type="button" class="color-swatch is-selected" data-color="#FFFFFF" aria-label="Màu trắng mặc định" aria-checked="true" role="radio" title="Trắng"></button>
+              <button type="button" class="color-swatch" data-color="#FFD1DC" aria-label="Màu hồng phấn" aria-checked="false" role="radio" title="Hồng"></button>
+              <button type="button" class="color-swatch" data-color="#FFD700" aria-label="Màu vàng" aria-checked="false" role="radio" title="Vàng"></button>
+              <button type="button" class="color-swatch" data-color="#B5EAD7" aria-label="Màu xanh bạc hà" aria-checked="false" role="radio" title="Xanh lá"></button>
+              <button type="button" class="color-swatch" data-color="#AEC6CF" aria-label="Màu xanh dương nhạt" aria-checked="false" role="radio" title="Xanh dương"></button>
+              <button type="button" class="color-swatch" data-color="#E6CCFF" aria-label="Màu tím nhạt" aria-checked="false" role="radio" title="Tím"></button>
+            </div>
+          </div>
+
+          <div class="option-group">
+            <label class="option-label" for="notePrioritySelect">Ưu tiên:</label>
+            <select id="notePrioritySelect" class="priority-select">
+              <option value="0">● Thấp</option>
+              <option value="1">● Trung bình</option>
+              <option value="2">● Cao</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="noteContentInput">Nội dung</label>
+            <span id="contentCharCount" class="char-counter">0/50000</span>
+          </div>
+          <textarea id="noteContentInput" rows="8" maxlength="50000" placeholder="Viết nội dung ghi chú..." required></textarea>
+        </div>
+
+        <div id="noteFormError" class="form-feedback is-error hidden" role="alert"></div>
+
+        <div class="modal-footer">
+          <span id="noteEditMeta" class="edit-meta"></span>
+          <div class="modal-footer-actions">
+            <button id="cancelNoteBtn" class="btn btn-ghost" type="button">Hủy</button>
+            <button id="saveNoteBtn" class="btn btn-primary" type="submit">Lưu ghi chú</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-card modal-compact">
+      <div class="modal-header">
+        <h2 id="confirmModalTitle">Xác nhận</h2>
+      </div>
+      <p id="confirmModalMessage" class="modal-message"></p>
+      <div class="modal-footer modal-footer-end">
+        <button id="confirmCancelBtn" class="btn btn-ghost" type="button">Hủy</button>
+        <button id="confirmOkBtn" class="btn btn-danger" type="button">Đồng ý</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account Info Modal -->
+  <div id="accountModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+    <div class="modal-card modal-compact">
+      <div class="modal-header">
+        <h2 id="accountModalTitle">Thông tin tài khoản</h2>
+        <button id="closeAccountModalBtn" class="btn-icon btn-icon-sm" type="button" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <dl class="account-dl">
+        <div>
+          <dt>Email</dt>
+          <dd id="accEmail">-</dd>
+        </div>
+        <div>
+          <dt>Trạng thái xác minh</dt>
+          <dd id="accVerified">-</dd>
+        </div>
+        <div>
+          <dt>Ngày tạo</dt>
+          <dd id="accCreated">-</dd>
+        </div>
+        <div>
+          <dt>Firebase Project</dt>
+          <dd id="accProject">-</dd>
+        </div>
+        <div>
+          <dt>UID</dt>
+          <dd id="accUid" class="mono-text">-</dd>
+        </div>
+      </dl>
+      <div id="accountFeedback" class="form-feedback hidden" role="status" aria-live="polite"></div>
+      <div class="modal-footer modal-footer-end">
+        <button id="sendPasswordResetFromAccountBtn" class="btn btn-secondary" type="button">Gửi email đổi mật khẩu</button>
+        <button id="closeAccountFooterBtn" class="btn btn-primary" type="button">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Setup Help Modal -->
+  <div id="setupHelpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="setupHelpTitle">
+    <div class="modal-card modal-compact">
+      <div class="modal-header">
+        <h2 id="setupHelpTitle">Kết nối Firebase thật cho Web Companion</h2>
+        <button id="closeSetupHelpBtn" class="btn-icon btn-icon-sm" type="button" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="setup-steps">
+        <p>Để đồng bộ trực tiếp với Firebase của app Android:</p>
+        <ol>
+          <li>Đặt file <code>google-services.json</code> vào <code>app/google-services.json</code>.</li>
+          <li>Chạy lệnh <code>python scripts/sync_firebase_web_config.py</code> để sinh <code>web/firebase-config.local.js</code> (đã bị gitignore).</li>
+          <li>Bật <strong>Email/Password</strong> trong Firebase Authentication và deploy <code>firestore.rules</code> lên Firestore.</li>
+          <li>Tải lại trang này để kích hoạt đăng nhập Firebase Cloud.</li>
+        </ol>
+      </div>
+      <div class="modal-footer modal-footer-end">
+        <button id="closeSetupHelpFooterBtn" class="btn btn-primary" type="button">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
