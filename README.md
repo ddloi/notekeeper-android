@@ -38,7 +38,7 @@ NoteKeeper consists of two compatible clients sharing the exact same Firestore d
 | **Search & Sorting** | Client-side `SearchView` filtering; fixed query `priority DESC, title ASC` | Instant client-side search (with proper empty-search state), priority filter, and selectable sorting (Priority, Newest chronological `dd/MM/yyyy HH:mm`, Title A–Z) |
 | **Share Note** | Android `ACTION_SEND` plain-text share sheet | Web Share API (`navigator.share`) with clipboard fallback using matching plain-text formatting |
 | **Recycle Bin (Trash)** | Soft delete to `notes/{uid}/trash` (`deletedDate` `"dd/MM/yyyy HH:mm"`), restore, or permanent delete (`TrashActivity.kt`) | Atomic `writeBatch` move-to-trash and restore (creating target + deleting source in one batch), chronological Trash sorting, permanent delete |
-| **Offline / Preview Mode** | Firestore Android SDK default local cache | Built-in **Demo Mode (`LocalStorage`)** usable without signing in or configuring Firebase, plus clear **Firebase Cloud** vs **Demo Mode** status pill |
+| **Offline / No-Login Mode** | Firestore Android SDK default local cache | Opens directly into the full notes workspace with **no login required** (persisted automatically via browser `LocalStorage`), with optional **"Đồng bộ Firebase"** toggle in the top bar |
 
 ---
 
@@ -130,7 +130,16 @@ cd notekeeper-android
 
 ### 2. Run the Web Companion (Python 3 stdlib, No `pip install` Needed)
 
-#### Option A: Sync with your real Firebase project (`app/google-services.json`)
+#### Option A: Start immediately without login (LocalStorage)
+
+```bash
+python web_server.py
+```
+
+- `web_server.py` binds to `http://127.0.0.1:8772/` (supports `--port <PORT>` and `--no-browser`) and serves files strictly inside `web/` with path-traversal protection.
+- Opening `http://127.0.0.1:8772/` launches directly into the full notes workspace with **no login required** — notes and Trash state persist automatically in browser `LocalStorage`.
+
+#### Option B: Enable optional Firebase Cloud sync (`app/google-services.json`)
 
 ```bash
 python scripts/sync_firebase_web_config.py
@@ -138,15 +147,7 @@ python web_server.py
 ```
 
 - `scripts/sync_firebase_web_config.py` reads `app/google-services.json` locally and writes `web/firebase-config.local.js` (gitignored, served with `Cache-Control: no-store`, and never printed to console).
-- `web_server.py` binds to `http://127.0.0.1:8772/` (supports `--port <PORT>` and `--no-browser`) and serves files strictly inside `web/` with path-traversal protection.
-
-#### Option B: Run immediately in Demo Mode (No Firebase setup required)
-
-```bash
-python web_server.py
-```
-
-Click **"Dùng thử Demo Mode (LocalStorage)"** on the welcome screen to explore all features offline.
+- Whenever you want to sync notes in real time with the Android app, click **"Đồng bộ Firebase"** in the top bar to sign in or register.
 
 #### Run Web Companion Tests
 

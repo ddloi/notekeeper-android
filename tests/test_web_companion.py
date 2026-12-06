@@ -268,6 +268,16 @@ class TestRepoHygieneAndFrontendSyntax(unittest.TestCase):
 
         self.assertNotIn("innerHTML", app_js)
 
+    def test_opens_workspace_without_login_by_default(self) -> None:
+        index_html = (REPO_ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="authSection" class="auth-section hidden"', index_html)
+        self.assertIn('id="workspaceSection" class="workspace-section"', index_html)
+
+        app_js = (REPO_ROOT / "web" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('mode: "demo"', app_js)
+        bootstrap_tail = app_js.split("function bootstrap()", 1)[1]
+        self.assertIn("syncStateFromDemoStore()", bootstrap_tail)
+
 
 if __name__ == "__main__":
     unittest.main()

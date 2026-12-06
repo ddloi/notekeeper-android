@@ -25,7 +25,7 @@ const STORAGE_KEYS = {
 };
 
 const state = {
-  mode: "auth", // "auth" | "verify" | "cloud" | "demo"
+  mode: "demo", // "auth" | "verify" | "cloud" | "demo"
   view: "active", // "active" | "trash"
   authTab: "login", // "login" | "signup" | "reset"
   searchQuery: "",
@@ -374,7 +374,7 @@ function createSeedDemoData() {
         id: "demo-1",
         title: "Chào mừng đến với NoteKeeper Web Companion",
         content:
-          "Bạn đang xem ở chế độ Demo Mode (LocalStorage).\n- Thử tạo, sửa, đổi màu nền hoặc lọc theo mức ưu tiên.\n- Khi kết nối Firebase Cloud, ghi chú sẽ đồng bộ tức thì với app Android.",
+          "Bạn đang dùng NoteKeeper ở chế độ lưu cục bộ (không cần đăng nhập).\n- Thử tạo, sửa, đổi màu nền hoặc lọc theo mức ưu tiên.\n- Khi muốn đồng bộ với app Android, bấm \"Đồng bộ Firebase\" ở góc trên.",
         date: now,
         color: "#AEC6CF",
         priority: 2,
@@ -550,11 +550,11 @@ async function saveNote({ title, content, color, priority }) {
       store.active = store.active.map((n) =>
         n.id === state.editingNoteId ? { id: n.id, ...cleanPayload } : n
       );
-      showToast("Đã cập nhật ghi chú (Demo Mode).", "success");
+      showToast("Đã cập nhật ghi chú.", "success");
     } else {
       const id = `demo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       store.active.unshift({ id, ...cleanPayload });
-      showToast("Đã tạo ghi chú mới (Demo Mode).", "success");
+      showToast("Đã tạo ghi chú mới.", "success");
     }
     saveDemoStore(store);
     syncStateFromDemoStore();
@@ -725,9 +725,9 @@ function updateConnectionStatus() {
 
   if (state.mode === "demo") {
     pill.classList.add("status-demo");
-    el.connectionStatusText.textContent = "Demo Mode (LocalStorage)";
+    el.connectionStatusText.textContent = "Lưu cục bộ (LocalStorage)";
     el.switchToFirebaseBtn.classList.remove("hidden");
-    el.switchToFirebaseBtn.textContent = state.firebaseReady ? "Đăng nhập Firebase" : "Kết nối Firebase";
+    el.switchToFirebaseBtn.textContent = state.firebaseReady ? "Đồng bộ Firebase" : "Kết nối Firebase";
     el.accountBtn.classList.add("hidden");
     el.logoutBtn.classList.add("hidden");
     return;
@@ -1224,10 +1224,14 @@ async function initFirebase() {
 
       if (!user) {
         stopFirestoreListeners();
-        state.activeNotes = [];
-        state.trashNotes = [];
-        if (state.mode !== "demo") {
-          state.mode = "auth";
+        if (state.mode === "cloud" || state.mode === "verify") {
+          state.mode = "demo";
+        }
+        if (state.mode === "demo") {
+          syncStateFromDemoStore();
+        } else {
+          state.activeNotes = [];
+          state.trashNotes = [];
         }
         updateAppScreen();
         renderAuthFormState();
@@ -1236,8 +1240,10 @@ async function initFirebase() {
 
       if (!user.emailVerified) {
         stopFirestoreListeners();
-        state.mode = "verify";
-        setFeedback(el.verifyFeedback, "");
+        if (state.mode !== "demo") {
+          state.mode = "verify";
+          setFeedback(el.verifyFeedback, "");
+        }
         updateAppScreen();
         return;
       }
@@ -1413,11 +1419,12 @@ function bindEvents() {
     if (!firebaseAuth || !firebaseSdk) return;
     stopFirestoreListeners();
     await firebaseSdk.auth.signOut(firebaseAuth);
-    state.mode = "auth";
+    state.mode = "demo";
     state.user = null;
+    syncStateFromDemoStore();
     updateAppScreen();
     renderAuthFormState();
-    showToast("Đã đăng xuất.");
+    showToast("Đã đăng xuất Firebase — chuyển về chế độ lưu cục bộ.");
   });
 
   el.tabActive.addEventListener("click", () => {
@@ -1559,6 +1566,8 @@ function bootstrap() {
   cacheElements();
   initTheme();
   bindEvents();
+  syncStateFromDemoStore();
+  updateAppScreen();
   renderAuthFormState();
   initFirebase();
 }
